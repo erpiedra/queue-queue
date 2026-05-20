@@ -1,0 +1,15 @@
+meta {
+  name: Delete Waitlist
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/api/waitlists/{{publicId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{apiToken}}
+}

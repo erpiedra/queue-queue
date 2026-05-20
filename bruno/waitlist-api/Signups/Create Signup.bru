@@ -1,0 +1,27 @@
+meta {
+  name: Create Signup
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/waitlists/{{publicId}}/signups
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "person@example.com",
+    "tag": "landing-page"
+  }
+}
+
+vars:pre-request {
+  baseUrl: http://localhost:8080
+  publicId: prueba-1
+}

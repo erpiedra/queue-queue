@@ -1,0 +1,20 @@
+meta {
+  name: Get Waitlists
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/waitlists
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{apiToken}}
+}
+
+vars:pre-request {
+  baseUrl: http://localhost:8080
+  apiToken: dev-token
+}

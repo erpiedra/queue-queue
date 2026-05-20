@@ -1,0 +1,27 @@
+meta {
+  name: Create Waitlist
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/waitlists
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{apiToken}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "My Product Launch"
+  }
+}
+
+vars:pre-request {
+  baseUrl: http://localhost:8080
+  apiToken: dev-token
+}
