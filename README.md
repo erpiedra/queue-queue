@@ -71,6 +71,9 @@ Environment variables:
 | `SPRING_DATASOURCE_USERNAME` | `queue` | PostgreSQL user |
 | `SPRING_DATASOURCE_PASSWORD` | `queue` | PostgreSQL password |
 | `QUEUE_API_TOKEN` | `dev-token` | Bearer token for protected endpoints |
+| `QUEUE_SIGNUP_RATE_LIMIT_ENABLED` | `true` | Enables rate limiting for public signup creation |
+| `QUEUE_SIGNUP_RATE_LIMIT_WINDOW` | `60s` | Sliding-window duration for signup rate limiting |
+| `QUEUE_SIGNUP_RATE_LIMIT_MAX_REQUESTS` | `10` | Maximum signup requests per waitlist and client IP inside the window |
 
 For local development, the defaults match [docker-compose.yml](/Users/pedro/Documents/QueueQueue/queue-backend/docker-compose.yml).
 
@@ -200,6 +203,7 @@ curl http://localhost:8080/api/waitlists \
 ### Create Signup
 
 This endpoint is public.
+It is rate limited per waitlist and client IP with an in-memory sliding window.
 
 ```http
 POST /api/waitlists/{publicId}/signups
@@ -223,6 +227,13 @@ Curl:
 curl -X POST http://localhost:8080/api/waitlists/my-product-launch/signups \
   -H 'Content-Type: application/json' \
   -d '{"email":"person@example.com","tag":"landing-page"}'
+```
+
+Smoke-test the limiter against a running local API:
+
+```bash
+QUEUE_SIGNUP_RATE_LIMIT_MAX_REQUESTS=3 QUEUE_API_TOKEN=dev-token ./mvnw spring-boot:run
+./scripts/test-rate-limit.sh
 ```
 
 ### Get Signups
@@ -378,6 +389,7 @@ Common responses:
 | `400` | validation error |
 | `404` | waitlist not found, or protected endpoint called without valid token |
 | `409` | duplicate email signup for the same waitlist |
+| `429` | public signup rate limit exceeded |
 
 ### Operational Considerations
 
@@ -385,6 +397,7 @@ Common responses:
 - Duplicate emails are blocked per waitlist.
 - `tag` is optional and useful for source tracking, such as `landing-page`, `twitter`, or `newsletter`.
 - Waitlist deletion is permanent and cascades to signups.
-- The public signup endpoint has no rate limiting yet. Rate limiting should be added before exposing it broadly.
+- Public signup creation uses an in-memory sliding-window rate limit per waitlist and client IP.
+- The in-memory limiter is intended for single-instance deployments. Use a shared store, such as Redis or PostgreSQL, before running multiple app instances.
 - There is no email verification yet. Add verification if signup authenticity matters.
 - There is no pagination yet. Add pagination before signups can grow large.

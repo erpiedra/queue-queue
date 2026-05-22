@@ -1,5 +1,6 @@
 package com.queue.queue.config;
 
+import com.queue.queue.ratelimit.RateLimiter;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -15,7 +16,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
-@EnableConfigurationProperties(ApiTokenProperties.class)
+@EnableConfigurationProperties({ ApiTokenProperties.class, SignupRateLimitProperties.class })
 public class SecurityConfig {
 
 	@Bean
@@ -29,10 +30,23 @@ public class SecurityConfig {
 	}
 
 	@Bean
+	SignupRateLimitFilter signupRateLimitFilter(RateLimiter rateLimiter) {
+		return new SignupRateLimitFilter(rateLimiter);
+	}
+
+	@Bean
 	FilterRegistrationBean<ApiTokenAuthenticationFilter> apiTokenFilterRegistration(ApiTokenAuthenticationFilter filter) {
 		FilterRegistrationBean<ApiTokenAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
 		registration.setUrlPatterns(List.of("/api/waitlists", "/api/waitlists/*"));
 		registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+		return registration;
+	}
+
+	@Bean
+	FilterRegistrationBean<SignupRateLimitFilter> signupRateLimitFilterRegistration(SignupRateLimitFilter filter) {
+		FilterRegistrationBean<SignupRateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+		registration.setUrlPatterns(List.of("/api/waitlists/*"));
+		registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
 		return registration;
 	}
 

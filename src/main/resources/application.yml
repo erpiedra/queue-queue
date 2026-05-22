@@ -14,3 +14,8 @@ spring:
 
 queue:
   api-token: ${QUEUE_API_TOKEN:dev-token}
+  rate-limit:
+    signup:
+      enabled: ${QUEUE_SIGNUP_RATE_LIMIT_ENABLED:true}
+      window: ${QUEUE_SIGNUP_RATE_LIMIT_WINDOW:60s}
+      max-requests: ${QUEUE_SIGNUP_RATE_LIMIT_MAX_REQUESTS:10}
