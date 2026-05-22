@@ -1,11 +1,18 @@
 package com.queue.queue;
 
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -214,6 +222,126 @@ class QueueApplicationTests {
 								{"email":"three@example.com"}
 								"""))
 				.andExpect(status().isCreated());
+	}
+
+	@Test
+	void exportsSignupsCsv() throws Exception {
+		mockMvc.perform(post("/api/waitlists")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Csv Export Test"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/waitlists/csv-export-test/signups")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"one@example.com","tag":"first"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/waitlists/csv-export-test/signups")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"two@example.com","tag":"second"}
+								"""))
+				.andExpect(status().isCreated());
+
+		MvcResult result = mockMvc.perform(get("/api/waitlists/csv-export-test/signups/export.csv")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(request().asyncStarted())
+				.andReturn();
+
+		MvcResult csvResult = mockMvc.perform(asyncDispatch(result))
+				.andExpect(status().isOk())
+				.andExpect(content().contentType("text/csv;charset=UTF-8"))
+				.andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, startsWith("attachment; filename=\"csv-export-test-signups.csv\"")))
+				.andReturn();
+
+		assertThat(csvResult.getResponse().getContentAsString())
+				.startsWith("email,tag,joinedAt\n")
+				.contains("one@example.com,first,")
+				.contains("two@example.com,second,");
+		assertThat(csvResult.getResponse().getContentAsString().indexOf("one@example.com"))
+				.isLessThan(csvResult.getResponse().getContentAsString().indexOf("two@example.com"));
+	}
+
+	@Test
+	void exportsCsvWithEscapedFieldsAndBlankNullTags() throws Exception {
+		mockMvc.perform(post("/api/waitlists")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Csv Escaping Test"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/waitlists/csv-escaping-test/signups")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"escaped@example.com","tag":"comma, quote \\" and newline\\nend"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/waitlists/csv-escaping-test/signups")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"blank@example.com"}
+								"""))
+				.andExpect(status().isCreated());
+
+		MvcResult result = mockMvc.perform(get("/api/waitlists/csv-escaping-test/signups/export.csv")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(request().asyncStarted())
+				.andReturn();
+
+		String csv = mockMvc.perform(asyncDispatch(result))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		assertThat(csv)
+				.contains("escaped@example.com,\"comma, quote \"\" and newline\nend\",")
+				.contains("blank@example.com,,");
+	}
+
+	@Test
+	void exportsHeaderOnlyCsvWhenWaitlistHasNoSignups() throws Exception {
+		mockMvc.perform(post("/api/waitlists")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Empty Csv Export Test"}
+								"""))
+				.andExpect(status().isCreated());
+
+		MvcResult result = mockMvc.perform(get("/api/waitlists/empty-csv-export-test/signups/export.csv")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(request().asyncStarted())
+				.andReturn();
+
+		mockMvc.perform(asyncDispatch(result))
+				.andExpect(status().isOk())
+				.andExpect(content().string("email,tag,joinedAt\n"));
+	}
+
+	@Test
+	void returnsNotFoundForSignupCsvExportWithoutValidToken() throws Exception {
+		mockMvc.perform(get("/api/waitlists/missing/signups/export.csv"))
+				.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/waitlists/missing/signups/export.csv")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer wrong-token"))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void returnsNotFoundForMissingWaitlistSignupCsvExport() throws Exception {
+		mockMvc.perform(get("/api/waitlists/missing/signups/export.csv")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(status().isNotFound());
 	}
 
 }

@@ -1,0 +1,21 @@
+meta {
+  name: Export Signups CSV
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/waitlists/{{publicId}}/signups/export.csv
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{apiToken}}
+}
+
+vars:pre-request {
+  baseUrl: http://localhost:8080
+  publicId: prueba-1
+  apiToken: dev-token
+}

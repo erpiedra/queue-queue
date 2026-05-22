@@ -25,6 +25,9 @@ public class ApiTokenAuthorization {
 		if (HttpMethod.DELETE.matches(method) && path.matches("^/api/waitlists/[^/]+$")) {
 			return true;
 		}
+		if (HttpMethod.GET.matches(method) && path.matches("^/api/waitlists/[^/]+/signups/export\\.csv$")) {
+			return true;
+		}
 		return HttpMethod.GET.matches(method) && path.matches("^/api/waitlists/[^/]+/signups$");
 	}
 

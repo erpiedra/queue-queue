@@ -57,6 +57,7 @@ Protected endpoints:
 - `POST /api/waitlists`
 - `GET /api/waitlists`
 - `GET /api/waitlists/{publicId}/signups`
+- `GET /api/waitlists/{publicId}/signups/export.csv`
 - `DELETE /api/waitlists/{publicId}`
 
 ## Configuration
@@ -260,6 +261,37 @@ Response:
     "joinedAt": "2026-05-20T18:35:00Z"
   }
 ]
+```
+
+### Export Signups CSV
+
+Use this protected endpoint to download the full signup list for a waitlist. The normal JSON endpoint remains the list endpoint for API reads; this CSV endpoint is intended for full-list exports that open cleanly in Excel or Google Sheets.
+
+```http
+GET /api/waitlists/{publicId}/signups/export.csv
+Authorization: Bearer dev-token
+```
+
+Response headers:
+
+```http
+Content-Type: text/csv;charset=UTF-8
+Content-Disposition: attachment; filename="{publicId}-signups.csv"
+```
+
+CSV columns:
+
+```csv
+email,tag,joinedAt
+person@example.com,landing-page,2026-05-20T18:35:00Z
+```
+
+Curl:
+
+```bash
+curl http://localhost:8080/api/waitlists/my-product-launch/signups/export.csv \
+  -H 'Authorization: Bearer dev-token' \
+  -o my-product-launch-signups.csv
 ```
 
 ### Delete Waitlist

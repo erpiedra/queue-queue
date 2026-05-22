@@ -6,10 +6,13 @@ import com.queue.queue.waitlist.dto.SignupResponse;
 import com.queue.queue.waitlist.dto.WaitlistResponse;
 import com.queue.queue.waitlist.exception.DuplicateSignupException;
 import com.queue.queue.waitlist.exception.WaitlistNotFoundException;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,11 +25,14 @@ public class WaitlistService {
 
 	private final WaitlistRepository waitlistRepository;
 	private final WaitlistSignupRepository signupRepository;
+	private final SignupCsvExporter signupCsvExporter;
 	private final SecureRandom secureRandom = new SecureRandom();
 
-	public WaitlistService(WaitlistRepository waitlistRepository, WaitlistSignupRepository signupRepository) {
+	public WaitlistService(WaitlistRepository waitlistRepository, WaitlistSignupRepository signupRepository,
+			SignupCsvExporter signupCsvExporter) {
 		this.waitlistRepository = waitlistRepository;
 		this.signupRepository = signupRepository;
+		this.signupCsvExporter = signupCsvExporter;
 	}
 
 	@Transactional
@@ -69,6 +75,21 @@ public class WaitlistService {
 				.stream()
 				.map(this::toResponse)
 				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public void requireWaitlist(String publicId) {
+		waitlistRepository.findByPublicId(publicId)
+				.orElseThrow(() -> new WaitlistNotFoundException(publicId));
+	}
+
+	@Transactional(readOnly = true)
+	public void exportSignupsCsv(String publicId, OutputStream outputStream) throws IOException {
+		Waitlist waitlist = waitlistRepository.findByPublicId(publicId)
+				.orElseThrow(() -> new WaitlistNotFoundException(publicId));
+		try (Stream<WaitlistSignup> signups = signupRepository.streamAllByWaitlistOrderByJoinedAtAsc(waitlist)) {
+			signupCsvExporter.write(signups, outputStream);
+		}
 	}
 
 	@Transactional
