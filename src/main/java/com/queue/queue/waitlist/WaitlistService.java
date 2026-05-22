@@ -2,6 +2,7 @@ package com.queue.queue.waitlist;
 
 import com.queue.queue.waitlist.dto.CreateSignupRequest;
 import com.queue.queue.waitlist.dto.CreateWaitlistRequest;
+import com.queue.queue.waitlist.dto.PagedResponse;
 import com.queue.queue.waitlist.dto.SignupResponse;
 import com.queue.queue.waitlist.dto.WaitlistResponse;
 import com.queue.queue.waitlist.exception.DuplicateSignupException;
@@ -10,10 +11,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.security.SecureRandom;
 import java.text.Normalizer;
-import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,13 +27,15 @@ public class WaitlistService {
 	private final WaitlistRepository waitlistRepository;
 	private final WaitlistSignupRepository signupRepository;
 	private final SignupCsvExporter signupCsvExporter;
+	private final PaginationSupport paginationSupport;
 	private final SecureRandom secureRandom = new SecureRandom();
 
 	public WaitlistService(WaitlistRepository waitlistRepository, WaitlistSignupRepository signupRepository,
-			SignupCsvExporter signupCsvExporter) {
+			SignupCsvExporter signupCsvExporter, PaginationSupport paginationSupport) {
 		this.waitlistRepository = waitlistRepository;
 		this.signupRepository = signupRepository;
 		this.signupCsvExporter = signupCsvExporter;
+		this.paginationSupport = paginationSupport;
 	}
 
 	@Transactional
@@ -43,11 +46,9 @@ public class WaitlistService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<WaitlistResponse> getWaitlists() {
-		return waitlistRepository.findAllByOrderByCreatedAtDesc()
-				.stream()
-				.map(this::toResponse)
-				.toList();
+	public PagedResponse<WaitlistResponse> getWaitlists(int page, Integer size) {
+		return PagedResponse.from(waitlistRepository.findAllByOrderByCreatedAtDesc(pageRequest(page, size))
+				.map(this::toResponse));
 	}
 
 	@Transactional
@@ -68,13 +69,11 @@ public class WaitlistService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<SignupResponse> getSignups(String publicId) {
+	public PagedResponse<SignupResponse> getSignups(String publicId, int page, Integer size) {
 		Waitlist waitlist = waitlistRepository.findByPublicId(publicId)
 				.orElseThrow(() -> new WaitlistNotFoundException(publicId));
-		return signupRepository.findAllByWaitlistOrderByJoinedAtAsc(waitlist)
-				.stream()
-				.map(this::toResponse)
-				.toList();
+		return PagedResponse.from(signupRepository.findAllByWaitlistOrderByJoinedAtAsc(waitlist, pageRequest(page, size))
+				.map(this::toResponse));
 	}
 
 	@Transactional(readOnly = true)
@@ -111,6 +110,10 @@ public class WaitlistService {
 		}
 		while (waitlistRepository.existsByPublicId(candidate));
 		return candidate;
+	}
+
+	private Pageable pageRequest(int page, Integer size) {
+		return paginationSupport.pageRequest(page, size);
 	}
 
 	private String slugify(String value) {

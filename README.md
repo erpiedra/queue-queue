@@ -72,6 +72,7 @@ Environment variables:
 | `SPRING_DATASOURCE_USERNAME` | `queue` | PostgreSQL user |
 | `SPRING_DATASOURCE_PASSWORD` | `queue` | PostgreSQL password |
 | `QUEUE_API_TOKEN` | `dev-token` | Bearer token for protected endpoints |
+| `QUEUE_PAGINATION_MAX_PAGE_SIZE` | unset | Optional maximum page size for paginated endpoints |
 | `QUEUE_SIGNUP_RATE_LIMIT_ENABLED` | `true` | Enables rate limiting for public signup creation |
 | `QUEUE_SIGNUP_RATE_LIMIT_WINDOW` | `60s` | Sliding-window duration for signup rate limiting |
 | `QUEUE_SIGNUP_RATE_LIMIT_MAX_REQUESTS` | `10` | Maximum signup requests per waitlist and client IP inside the window |
@@ -190,14 +191,16 @@ curl -X POST http://localhost:8080/api/waitlists \
 ### Get Waitlists
 
 ```http
-GET /api/waitlists
+GET /api/waitlists?page=0&size=20
 Authorization: Bearer dev-token
 ```
+
+`page` is zero-based. `size` is optional. If `QUEUE_PAGINATION_MAX_PAGE_SIZE` is set, omitted `size` uses that value and explicit `size` cannot exceed it. If `QUEUE_PAGINATION_MAX_PAGE_SIZE` is unset and `size` is omitted, all waitlists are returned. Waitlists are ordered newest first.
 
 Curl:
 
 ```bash
-curl http://localhost:8080/api/waitlists \
+curl 'http://localhost:8080/api/waitlists?page=0&size=20' \
   -H 'Authorization: Bearer dev-token'
 ```
 
@@ -240,27 +243,37 @@ QUEUE_SIGNUP_RATE_LIMIT_MAX_REQUESTS=3 QUEUE_API_TOKEN=dev-token ./mvnw spring-b
 ### Get Signups
 
 ```http
-GET /api/waitlists/{publicId}/signups
+GET /api/waitlists/{publicId}/signups?page=0&size=20
 Authorization: Bearer dev-token
 ```
+
+`page` is zero-based. `size` is optional. If `QUEUE_PAGINATION_MAX_PAGE_SIZE` is set, omitted `size` uses that value and explicit `size` cannot exceed it. If `QUEUE_PAGINATION_MAX_PAGE_SIZE` is unset and `size` is omitted, all signups are returned. Signups are ordered oldest first.
 
 Curl:
 
 ```bash
-curl http://localhost:8080/api/waitlists/my-product-launch/signups \
+curl 'http://localhost:8080/api/waitlists/my-product-launch/signups?page=0&size=20' \
   -H 'Authorization: Bearer dev-token'
 ```
 
 Response:
 
 ```json
-[
-  {
-    "email": "person@example.com",
-    "tag": "landing-page",
-    "joinedAt": "2026-05-20T18:35:00Z"
-  }
-]
+{
+  "content": [
+    {
+      "email": "person@example.com",
+      "tag": "landing-page",
+      "joinedAt": "2026-05-20T18:35:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "totalElements": 1,
+  "totalPages": 1,
+  "first": true,
+  "last": true
+}
 ```
 
 ### Export Signups CSV

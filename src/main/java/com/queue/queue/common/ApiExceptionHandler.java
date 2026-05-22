@@ -1,6 +1,7 @@
 package com.queue.queue.common;
 
 import com.queue.queue.waitlist.exception.DuplicateSignupException;
+import com.queue.queue.waitlist.exception.InvalidPaginationException;
 import com.queue.queue.waitlist.exception.WaitlistNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -28,6 +29,13 @@ public class ApiExceptionHandler {
 	ResponseEntity<ProblemDetail> handleValidationFailure(MethodArgumentNotValidException exception) {
 		ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
 		problem.setDetail("Request validation failed.");
+		return ResponseEntity.badRequest().body(problem);
+	}
+
+	@ExceptionHandler(InvalidPaginationException.class)
+	ResponseEntity<ProblemDetail> handleInvalidPagination(InvalidPaginationException exception) {
+		ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+		problem.setDetail(exception.getMessage());
 		return ResponseEntity.badRequest().body(problem);
 	}
 }

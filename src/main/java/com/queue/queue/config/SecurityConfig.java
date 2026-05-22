@@ -16,7 +16,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
-@EnableConfigurationProperties({ ApiTokenProperties.class, SignupRateLimitProperties.class })
+@EnableConfigurationProperties({ ApiTokenProperties.class, PaginationProperties.class, SignupRateLimitProperties.class })
 public class SecurityConfig {
 
 	@Bean

@@ -1,6 +1,7 @@
 package com.queue.queue;
 
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,6 +32,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureMockMvc
 @SpringBootTest(properties = {
 		"queue.api-token=test-token",
+		"queue.pagination.max-page-size=100",
 		"queue.rate-limit.signup.window=60s",
 		"queue.rate-limit.signup.max-requests=2"
 })
@@ -67,8 +69,14 @@ class QueueApplicationTests {
 		mockMvc.perform(get("/api/waitlists/my-product-launch/signups")
 						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].email").value("person@example.com"))
-				.andExpect(jsonPath("$[0].tag").value("twitter"));
+				.andExpect(jsonPath("$.content[0].email").value("person@example.com"))
+				.andExpect(jsonPath("$.content[0].tag").value("twitter"))
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.size").value(100))
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.totalPages").value(1))
+				.andExpect(jsonPath("$.first").value(true))
+				.andExpect(jsonPath("$.last").value(true));
 	}
 
 	@Test
@@ -151,6 +159,105 @@ class QueueApplicationTests {
 		mockMvc.perform(get("/api/waitlists/delete-test/signups")
 						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void paginatesWaitlistsWithFixedNewestFirstOrdering() throws Exception {
+		mockMvc.perform(post("/api/waitlists")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"First Paged Waitlist"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/waitlists")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Second Paged Waitlist"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(get("/api/waitlists?page=0&size=1")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].id").value("second-paged-waitlist"))
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.size").value(1))
+				.andExpect(jsonPath("$.totalElements").value(greaterThanOrEqualTo(2)))
+				.andExpect(jsonPath("$.totalPages").value(greaterThanOrEqualTo(2)))
+				.andExpect(jsonPath("$.first").value(true))
+				.andExpect(jsonPath("$.last").value(false));
+
+		mockMvc.perform(get("/api/waitlists?page=1&size=1")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].id").value("first-paged-waitlist"))
+				.andExpect(jsonPath("$.page").value(1))
+				.andExpect(jsonPath("$.first").value(false));
+	}
+
+	@Test
+	void paginatesSignupsWithFixedOldestFirstOrdering() throws Exception {
+		mockMvc.perform(post("/api/waitlists")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Signup Pagination Test"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/waitlists/signup-pagination-test/signups")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"one@example.com"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(post("/api/waitlists/signup-pagination-test/signups")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"two@example.com"}
+								"""))
+				.andExpect(status().isCreated());
+
+		mockMvc.perform(get("/api/waitlists/signup-pagination-test/signups?page=0&size=1")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].email").value("one@example.com"))
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.size").value(1))
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.totalPages").value(2))
+				.andExpect(jsonPath("$.first").value(true))
+				.andExpect(jsonPath("$.last").value(false));
+
+		mockMvc.perform(get("/api/waitlists/signup-pagination-test/signups?page=1&size=1")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].email").value("two@example.com"))
+				.andExpect(jsonPath("$.page").value(1))
+				.andExpect(jsonPath("$.first").value(false))
+				.andExpect(jsonPath("$.last").value(true));
+	}
+
+	@Test
+	void rejectsInvalidPaginationParams() throws Exception {
+		mockMvc.perform(get("/api/waitlists?page=-1")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Page must be greater than or equal to 0."));
+
+		mockMvc.perform(get("/api/waitlists?size=0")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Size must be greater than or equal to 1."));
+
+		mockMvc.perform(get("/api/waitlists?size=101")
+						.header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Size must be less than or equal to 100."));
 	}
 
 	@Test

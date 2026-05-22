@@ -2,10 +2,10 @@ package com.queue.queue.waitlist;
 
 import com.queue.queue.waitlist.dto.CreateSignupRequest;
 import com.queue.queue.waitlist.dto.CreateWaitlistRequest;
+import com.queue.queue.waitlist.dto.PagedResponse;
 import com.queue.queue.waitlist.dto.SignupResponse;
 import com.queue.queue.waitlist.dto.WaitlistResponse;
 import jakarta.validation.Valid;
-import java.util.List;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -38,8 +39,10 @@ public class WaitlistController {
 	}
 
 	@GetMapping
-	public List<WaitlistResponse> getWaitlists() {
-		return waitlistService.getWaitlists();
+	public PagedResponse<WaitlistResponse> getWaitlists(
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(required = false) Integer size) {
+		return waitlistService.getWaitlists(page, size);
 	}
 
 	@PostMapping("/{publicId}/signups")
@@ -49,8 +52,11 @@ public class WaitlistController {
 	}
 
 	@GetMapping("/{publicId}/signups")
-	public List<SignupResponse> getSignups(@PathVariable String publicId) {
-		return waitlistService.getSignups(publicId);
+	public PagedResponse<SignupResponse> getSignups(
+			@PathVariable String publicId,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(required = false) Integer size) {
+		return waitlistService.getSignups(publicId, page, size);
 	}
 
 	@GetMapping("/{publicId}/signups/export.csv")
